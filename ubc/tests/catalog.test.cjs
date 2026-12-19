@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict');
+const c=require('../catalog.js');
+assert.deepEqual(Object.keys(c.colors),['White','Black','Navy','Orange','Baby Blue','Grey']);
+const design=id=>c.designs.find(d=>d.id===id),g=id=>c.garments.find(x=>x.id===id);
+assert.equal(new Set(c.garments.map(g=>g.id)).size,c.garments.length);
+assert.equal(new Set(c.designs.map(d=>d.id)).size,c.designs.length);
+for(const d of c.designs){assert(c.garments.some(g=>c.compatible(d,g)));for(const g of c.garments.filter(g=>c.compatible(d,g))){assert(c.colorOptions(d,g).length);assert(c.placementOptions(d,g).length);if(g.type==='quarter')assert.deepEqual(c.placementOptions(d,g),['Left chest']);if(g.type==='bottom')assert.deepEqual(c.placementOptions(d,g),['Left leg'])}}
+assert(!c.compatible(design('mascot'),g('wide-sweat')));
+assert(!c.compatible(design('mascot-stack'),g('warmup-pants')));
+assert.deepEqual(c.colorOptions(design('orange'),g('mid-hood')),['Navy']);
+assert.deepEqual(c.colorOptions(design('girl-ball'),g('ringspun')),['Black']);
+assert.equal(c.linePrice(g('ringspun'),'2XL',{}),25);
+assert.equal(c.linePrice(g('backpack'),'One size',{name:'Test',number:'8'}),93);
+assert.equal(c.estimateShipping([{garment:'ringspun',quantity:1,size:'M'}],'pickup').price,0);
+assert.equal(c.estimateShipping([{garment:'ringspun',quantity:1,size:'M'}],'ship').price,10.95);
+assert.equal(c.estimateShipping([{garment:'ringspun',quantity:3,size:'M'}],'ship').price,15.95);
+assert.equal(c.estimateShipping([{garment:'mid-hood',quantity:2,size:'M'}],'ship').price,19.95);
+assert.equal(c.estimateShipping([{garment:'heavy-hood',quantity:2,size:'M'}],'ship').quote,true);
+assert.equal(c.estimateShipping([{garment:'ornament',quantity:1,size:'One size'}],'ship').quote,true);
+assert.equal(c.estimateShipping([{garment:'backpack',quantity:1,size:'One size'}],'ship').price,null);
+assert.throws(()=>c.estimateShipping([{garment:'ringspun',quantity:0,size:'M'}],'ship'));
+console.log('Catalog compatibility, size pricing, personalization and shipping tests passed.');
