@@ -1,6 +1,14 @@
 const assert=require('node:assert/strict');
 const c=require('../catalog.js');
-assert.deepEqual(Object.keys(c.colors),['White','Black','Navy','Orange','Baby Blue','Grey']);
+assert.deepEqual(Object.keys(c.colors),['White','United Orange','Navy','Summitt Blue','Vintage Cream','Black','Gray','Royal Blue']);
+assert.equal(c.identityColors['United Orange'],'#F76900');
+assert.equal(c.identityColors.Navy,'#0A1F44');
+assert.equal(c.identityColors['Summitt Blue'],'#7BAFD4');
+assert.equal(c.identityColors['Athletic Gray'],'#97999B');
+assert.equal(c.colors['Vintage Cream'],'#EFE6D2');
+assert.equal(c.colors['Royal Blue'],'#0033A0');
+assert(!Object.hasOwn(c.identityColors,'Royal Blue'));
+assert.equal(c.paymentMethod,'Square');
 const design=id=>c.designs.find(d=>d.id===id),g=id=>c.garments.find(x=>x.id===id);
 assert.equal(new Set(c.garments.map(g=>g.id)).size,c.garments.length);
 assert.equal(new Set(c.designs.map(d=>d.id)).size,c.designs.length);
@@ -9,6 +17,31 @@ assert(!c.compatible(design('mascot'),g('wide-sweat')));
 assert(!c.compatible(design('mascot-stack'),g('warmup-pants')));
 assert.deepEqual(c.colorOptions(design('orange'),g('mid-hood')),['Navy']);
 assert.deepEqual(c.colorOptions(design('girl-ball'),g('ringspun')),['Black']);
+assert.equal(c.artworkFor(design('circle'),'White').label,'Primary badge');
+assert.equal(c.artworkFor(design('circle'),'Vintage Cream').image,'UBC-Badge-Primary.webp');
+assert.equal(c.artworkFor(design('circle'),'Gray').label,'Heritage badge');
+assert.equal(c.artworkFor(design('circle'),'Black').label,'Blackout badge');
+assert.equal(c.artworkFor(design('circle'),'Royal Blue').pending,true);
+assert.equal(c.artworkFor(design('wordmark'),'Black').pending,true);
+assert.equal(c.artworkFor(design('wordmark'),'Navy').image,'UBC-Wordmark-Reversed.webp');
+assert.equal(c.artworkFor(design('block'),'Black').image,'UBC-Block-Logo-Black.webp');
+assert.equal(c.artworkFor(design('block'),'Gray').pending,true);
+assert.equal(c.artworkFor(design('mascot'),'United Orange').image,'UBC-Kobe-Mascot-United-Orange.webp');
+assert.equal(c.artworkFor(design('girls'),'Navy').pending,true);
+assert(c.sizeOptions(design('mascot'),g('ringspun')).every(s=>s.startsWith('Youth ')));
+assert(!c.compatible(design('mascot'),g('heavy-tee')));
+const fs=require('node:fs'),path=require('node:path');
+for(const d of c.designs){for(const color of d.colors){const a=c.artworkFor(d,color);if(!a.pending)assert(fs.existsSync(path.resolve(__dirname,'../assets',a.image)),a.image);else assert.equal(a.image,null)}}
+const vm=require('node:vm');
+const ctx=vm.createContext({UBC:c});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../apps-script/Code.gs'),'utf8'),ctx);
+function quoteLine(design,color,size='M'){return [{garment:'ringspun',design,color,size,placement:'Full front',quantity:1,personalization:{}}]}
+assert.equal(ctx.validatedQuote_(quoteLine('circle','Gray'),'ship').items[0].artwork,'Heritage badge');
+assert.throws(()=>ctx.validatedQuote_(quoteLine('circle','Royal Blue'),'ship'));
+assert.throws(()=>ctx.validatedQuote_(quoteLine('girls','Navy'),'pickup'));
+assert.throws(()=>ctx.validatedQuote_(quoteLine('mascot','Navy'),'pickup'));
+assert.equal(ctx.validatedQuote_(quoteLine('mascot','Navy','Youth M'),'pickup').items[0].artwork,'Kobe · Navy kit');
+
 assert.equal(c.linePrice(g('ringspun'),'2XL',{}),25);
 assert.equal(c.linePrice(g('backpack'),'One size',{name:'Test',number:'8'}),93);
 assert.equal(c.estimateShipping([{garment:'ringspun',quantity:1,size:'M'}],'pickup').price,0);

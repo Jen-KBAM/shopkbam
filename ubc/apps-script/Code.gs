@@ -22,7 +22,7 @@ function setupUbcTestSheet_() {
   ]);
   sheet.insertSheet('Order Items').appendRow([
     'Order ID','Product ID','Design ID','Garment','Color','Size','Placement','Personalization JSON',
-    'Quantity','Unit Price','Line Total'
+    'Quantity','Unit Price','Line Total','Artwork Colorway'
   ]);
   PropertiesService.getScriptProperties().setProperty('UBC_TEST_SHEET_ID',sheet.getId());
   return sheet.getUrl();
@@ -33,7 +33,7 @@ function validatedQuote_(lines,method) {
   const items=lines.map(l=>{
     const g=UBC.garments.find(x=>x.id===l.garment),d=UBC.designs.find(x=>x.id===l.design);
     if(!g||!d||d.pending||['button-photo','ornament-photo'].includes(g.id)||!UBC.compatible(d,g)||
-      !g.sizes.includes(l.size)||!UBC.colorOptions(d,g).includes(l.color)||
+      !UBC.sizeOptions(d,g).includes(l.size)||UBC.artworkFor(d,l.color).pending||!UBC.colorOptions(d,g).includes(l.color)||
       !UBC.placementOptions(d,g).includes(l.placement)||!Number.isInteger(l.quantity)||
       l.quantity<1||l.quantity>99)throw Error('An item is not eligible for a sandbox checkout.');
     totalQuantity+=l.quantity;
@@ -47,7 +47,7 @@ function validatedQuote_(lines,method) {
     }
     const price=UBC.linePrice(g,l.size,personal),cents=Math.round(price*100);
     subtotal+=cents*l.quantity;
-    return {garment:g.id,design:d.id,name:g.name,designName:d.name,size:l.size,color:l.color,placement:l.placement,personalization:personal,quantity:l.quantity,cents};
+    return {garment:g.id,design:d.id,name:g.name,designName:d.name,size:l.size,color:l.color,placement:l.placement,personalization:personal,artwork:UBC.artworkFor(d,l.color).label,quantity:l.quantity,cents};
   });
   const shipping=UBC.estimateShipping(items,method);
   if(shipping.quote)throw Error('Shipping must be quoted individually for this order.');
@@ -66,7 +66,7 @@ function createUbcSandboxCheckout(lines,method) {
     if(!orders||!items)throw Error('Test order tabs are missing.');
     const id='UBC-TEST-'+Utilities.getUuid();
     const request={idempotency_key:id,order:{location_id:p.getProperty('UBC_SANDBOX_LOCATION'),reference_id:id,
-      line_items:quote.items.map(i=>({name:[i.designName,i.name,i.color,i.size,i.placement].join(' / ').slice(0,255),
+      line_items:quote.items.map(i=>({name:[i.designName,i.name,i.color,i.size,i.placement,i.artwork].join(' / ').slice(0,255),
         quantity:String(i.quantity),base_price_money:{amount:i.cents,currency:'USD'}}))},
       checkout_options:{ask_for_shipping_address:method==='ship'}};
     if(method==='ship')request.checkout_options.shipping_fee={name:'Estimated UBC shipping',charge:{amount:quote.shipping,currency:'USD'}};
@@ -79,8 +79,8 @@ function createUbcSandboxCheckout(lines,method) {
     // Never treat a created payment link or redirect as a paid order.
     orders.appendRow([id,UBC_COLLECTION,new Date(),method,quote.subtotal/100,quote.shipping/100,
       (quote.subtotal+quote.shipping)/100,'Square sandbox','UNPAID',link.order_id||'',link.id||'','TEST ONLY']);
-    items.getRange(items.getLastRow()+1,1,quote.items.length,11).setValues(quote.items.map(i=>[
-      id,i.garment,i.design,i.name,i.color,i.size,i.placement,JSON.stringify(i.personalization),i.quantity,i.cents/100,i.cents*i.quantity/100
+    items.getRange(items.getLastRow()+1,1,quote.items.length,12).setValues(quote.items.map(i=>[
+      id,i.garment,i.design,i.name,i.color,i.size,i.placement,JSON.stringify(i.personalization),i.quantity,i.cents/100,i.cents*i.quantity/100,i.artwork
     ]));
     return {url:link.url,orderId:id};
   }finally{lock.releaseLock()}

@@ -7,7 +7,7 @@ const catalog=read('catalog.js');
 let html=read('index.html').replace('<link rel="stylesheet" href="store.css">','<style>'+read('store.css')+'</style>')
 .replace('<script defer src="catalog.js"></script><script defer src="store.js"></script>','');
 const assets={};
-for(const name of fs.readdirSync(path.join(root,'assets')))assets[name]='data:image/webp;base64,'+fs.readFileSync(path.join(root,'assets',name)).toString('base64');
+for(const name of fs.readdirSync(path.join(root,'assets')).filter(n=>n.startsWith('UBC-')&&n.endsWith('.webp')))assets[name]='data:image/webp;base64,'+fs.readFileSync(path.join(root,'assets',name)).toString('base64');
 html=html.replace(/src="assets\/([^"]+)"/g,(_m,name)=>'src="'+assets[name]+'"');
 const store=read('store.js').replace("const asset=name=>'assets/'+name;","const asset=name=>UBC_ASSETS[name];");
 html=html.replace('</body>','<script>const UBC_ASSETS='+JSON.stringify(assets)+';</script><script>'+catalog+'</script><script>'+store+'</script></body>');
